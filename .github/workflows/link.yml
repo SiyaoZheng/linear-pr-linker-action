@@ -1,0 +1,54 @@
+name: Link Linear issue from GitHub issue
+
+on:
+  workflow_call:
+    inputs:
+      backfill_existing_prs:
+        description: Inspect existing PRs instead of the triggering PR event
+        required: false
+        type: boolean
+        default: false
+      pr_state:
+        description: Which existing pull requests to inspect during backfill
+        required: false
+        type: string
+        default: open
+      dry_run:
+        description: Preview changes without updating PR bodies
+        required: false
+        type: boolean
+        default: false
+    secrets:
+      LINEAR_API_KEY:
+        required: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  link-linear-issue:
+    if: ${{ inputs.backfill_existing_prs || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout linker
+        uses: actions/checkout@v6
+        with:
+          repository: SiyaoZheng/linear-pr-linker-action
+          ref: main
+          path: linear-pr-linker-action
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+
+      - name: Add Linear issue reference to PR body
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          BACKFILL_EXISTING_PRS: ${{ inputs.backfill_existing_prs && 'true' || 'false' }}
+          BACKFILL_PR_STATE: ${{ inputs.pr_state }}
+          DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
+        run: node linear-pr-linker-action/scripts/link-linear-from-github-issue.mjs
